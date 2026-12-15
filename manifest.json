@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Telegram → Cwallet Signal Trader",
+  "short_name": "Signal Trader",
+  "version": "2.0.0",
+  "minimum_chrome_version": "116",
+  "description": "Receives trading signals from your Telegram channels and places the order with TP/SL, size and leverage on Cwallet.",
+  "permissions": ["storage", "tabs", "scripting", "notifications", "offscreen", "alarms", "sidePanel", "clipboardWrite", "clipboardRead"],
+  "host_permissions": [
+    "https://api.telegram.org/*",
+    "https://cwallet.com/*",
+    "https://*.cwallet.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Signal Trader",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "popup/popup.html"
+  },
+  "options_page": "options/options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://cwallet.com/*", "https://*.cwallet.com/*"],
+      "js": ["content/cwallet.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

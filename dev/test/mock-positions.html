@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+.modal{position:fixed;top:25%;left:30%;background:#eee;padding:20px;border:1px solid #000}
+.hide{display:none}.tab{display:inline-block;padding:4px 8px;cursor:pointer}
+.cols span{display:inline-block;width:120px}
+</style></head><body>
+<div class="pair">XAUUSDT Perpetual</div>
+<div class="order-form"><div>Buy (Long)</div><div>Sell (Short)</div></div>
+<div class="bottom">
+  <div><span class="tab" id="tabOrders">Open orders (0)</span><span class="tab" id="tabPos">Positions (1)</span></div>
+  <div id="positions" class="hide">
+    <div class="cols"><span>Symbol</span><span>Size</span><span>Entry price</span><span>Mark price</span><span>TP/SL</span><span></span></div>
+    <div class="cols" id="posRow"><span>XAUUSDT Perp 25x</span><span id="posSize">0.05</span><span>3,700.50</span><span>3,712.00</span><span><span id="tpslBtn" style="cursor:pointer">TP/SL</span></span><span><button id="closeBtn">Close</button></span></div>
+  </div>
+</div>
+<div id="closeModal" class="modal hide"><div>Close position</div>
+  <span class="tab">Limit</span><span class="tab" id="mkt">Market</span>
+  <div><span class="p">25%</span> <span class="p">50%</span> <span class="p">75%</span> <span class="p">100%</span></div>
+  <input id="closeQty" type="text"> <button id="closeOk">Confirm</button></div>
+<div id="tpslModal" class="modal hide"><div>TP/SL</div>
+  <div><div>Take profit</div><input id="mTp" type="text"></div>
+  <div><div>Stop loss</div><input id="mSl" type="text"></div>
+  <button id="tpslOk">Confirm</button></div>
+<script>
+const pos = { size: 0.05, sl: '', market: false };
+window.__closes = [];
+const $ = id => document.getElementById(id);
+$('tabPos').addEventListener('click', () => $('positions').classList.remove('hide'));
+$('closeBtn').addEventListener('click', () => { $('closeQty').value = ''; pos.market = false; $('closeModal').classList.remove('hide'); });
+$('mkt').addEventListener('click', () => { pos.market = true; });
+document.querySelectorAll('.p').forEach(b => b.addEventListener('click', () => { $('closeQty').value = String(+(pos.size * parseFloat(b.textContent) / 100).toFixed(4)); }));
+$('closeOk').addEventListener('click', () => {
+  const q = Number($('closeQty').value);
+  window.__closes.push({ qty: q, market: pos.market });
+  pos.size = +(pos.size - q).toFixed(4); $('posSize').textContent = String(pos.size);
+  $('closeModal').classList.add('hide');
+  if (pos.size <= 0) $('posRow').remove();
+});
+$('tpslBtn').addEventListener('click', () => $('tpslModal').classList.remove('hide'));
+let slVal = '';
+$('mSl').addEventListener('input', e => { slVal = e.target.value; });
+$('tpslOk').addEventListener('click', () => { pos.sl = slVal; $('tpslModal').classList.add('hide'); });
+window.__pos = pos;
+</script></body></html>

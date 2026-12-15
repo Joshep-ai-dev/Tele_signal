@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- Shape of Cwallet's real futures page (Dec 2026): position row shows "B XAU 5x", Limit/Market close buttons,
+     a pencil icon for TP/SL, "Market Close" and "TP/SL" windows with Confirm / Update. -->
+<html><head><meta charset="utf-8"><style>
+body{font:13px sans-serif;width:1400px}
+.modal{position:fixed;top:15%;left:30%;background:#222;color:#fff;padding:20px;width:420px}
+.hide{display:none}.tab{display:inline-block;padding:4px 8px;cursor:pointer}
+.grid{display:grid;grid-template-columns:120px 110px 100px 100px 110px 100px 100px 90px 80px 160px 100px;align-items:center}
+.btn{display:inline-block;padding:2px 8px;border-radius:9px;background:#3a4;cursor:pointer;margin-right:4px}
+.form{position:absolute;right:0;top:40px;width:300px}
+</style></head><body>
+<div class="pair"><span>XAU-USDT</span> <span>Mark Price</span> <span>3,706.55</span></div>
+<div class="form">
+  <div><span class="tab">Cross</span><span class="tab">5x</span></div>
+  <div><span class="tab" id="fMarket">Market</span><span class="tab">Limit</span></div>
+  <div><span>Size</span><input id="fSize" value="0"> <span>USDT</span></div>
+  <div><label><input type="checkbox"> TP/SL</label></div>
+  <div><button>Buy (Long)</button><button>Sell (Short)</button></div>
+</div>
+<div class="bottom" style="margin-top:420px">
+  <div><span class="tab">Balances</span><span class="tab" id="tabPos">Positions (1)</span><span class="tab" id="tabOrders">Open Orders (2)</span></div>
+  <div id="positions" class="hide">
+    <div class="grid"><span>Coin</span><span>Position Value</span><span>Entry Price</span><span>Mark Price</span><span>PnL(RoE%)</span><span>Liq. price</span><span>Margin</span><span>Margin Ratio</span><span>Funding</span><span><span class="btn" id="closeAll">Close All</span></span><span>TP/SL</span></div>
+    <div class="grid" id="posRow">
+      <div><span class="side">B</span> <span>XAU</span> <span>5x</span></div>
+      <div>11.11</div><div>3708.44</div><div>3704</div><div>-0.01(-0.6%)</div><div>2814.28</div><div>2.23(Cross)</div><div>2.04%</div><div>+0.00</div>
+      <div><span class="btn" id="limitClose">Limit</span><span class="btn" id="marketClose">Market</span></div>
+      <div><div style="display:inline-block"><div id="tpView">3,727</div><div id="slView">3,697</div></div>
+        <span id="pencil" style="display:inline-block;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M3 21l3-1 12-12-2-2L4 18z"/></svg></span></div>
+    </div>
+  </div>
+</div>
+<div id="closeModal" class="modal hide"><div>Market Close</div>
+  <div><span>Position size</span> <span id="mSize">0.003 XAU</span></div>
+  <div><span>Market price</span> <span>$3704.9</span></div>
+  <div><input id="closeQty" type="text" placeholder="size to close"> <span id="max">Max</span> <span>XAU</span></div>
+  <div>Est. closed PNL (without fees): -0.01</div>
+  <button>Cancel</button><button id="closeOk">Confirm</button></div>
+<div id="tpslList" class="modal hide"><div>TP/SL</div>
+  <div><span>Buy</span> <span>XAU</span> <span>cross | 5x</span></div>
+  <div><span>Entry Price</span> <span>3708.44</span> <span>Mark Price</span> <span>3707.2</span></div>
+  <div><span class="tab">Partial Position</span><span class="tab">Entire Position</span></div>
+  <div><span>TP Trigger Price</span> <span id="lTp">Mark 3727</span> <span>Qty(XAU)</span> <span>0.003</span> <span>SL Trigger Price</span> <span id="lSl">Mark 3697</span></div>
+  <div><span>Est. PnL (USDT)</span> <span class="btn" id="modify">Modify</span> <span class="btn">Cancel</span></div>
+  <button>Add TP/SL</button></div>
+<div id="tpslModal" class="modal hide"><div>TP/SL</div>
+  <div><span class="tab">Partial Position</span><span class="tab">Entire Position</span></div>
+  <div><span>Take Profit at</span><span>Clear</span></div>
+  <div><div><input id="mTp" type="text"></div><div><input id="mTpPnl" type="text" value="0.05"> PnL</div></div>
+  <div><b>Mark Price</b> reaches 3727 USDT: Take Profit market closes protected qty.</div>
+  <div><span>Stop Loss at</span><span>Clear</span></div>
+  <div><div><input id="mSl" type="text"></div><div><input id="mSlPnl" type="text" value="0.03"> PnL</div></div>
+  <div><span>Position Amount</span></div>
+  <div><input id="mAmt" type="text" value="0.003"> XAU</div>
+  <div><span>0</span><span style="float:right" id="amtMax">0.003</span></div>
+  <div id="amtErr" class="hide" style="color:#f33">Amount exceeds the position</div>
+  <button>Cancel</button><button id="tpslOk">Update</button></div>
+<script>
+const pos = { size: 0.003, tp: '3727', sl: '3697' };
+window.__closes = [];
+const $ = id => document.getElementById(id);
+const setV = (el, v) => { el.value = v; };
+$('tabPos').addEventListener('click', () => $('positions').classList.remove('hide'));
+$('marketClose').addEventListener('click', () => { setV($('closeQty'), String(pos.size)); $('closeModal').classList.remove('hide'); });
+$('limitClose').addEventListener('click', () => { window.__limitClicked = true; });
+$('closeAll').addEventListener('click', () => { window.__closeAllClicked = true; });
+$('max').addEventListener('click', () => setV($('closeQty'), String(pos.size)));
+$('closeOk').addEventListener('click', () => {
+  const q = Number($('closeQty').value);
+  window.__closes.push({ qty: q, market: true });
+  pos.size = +(pos.size - q).toFixed(4);
+  $('closeModal').classList.add('hide');
+  if (pos.size <= 0) $('posRow').remove();
+});
+$('pencil').addEventListener('click', () => $('tpslList').classList.remove('hide'));
+$('modify').addEventListener('click', () => { $('tpslList').classList.add('hide'); setV($('mTp'), pos.tp); setV($('mSl'), pos.sl); setV($('mAmt'), '0.003'); $('amtMax').textContent = String(pos.size); $('tpslModal').classList.remove('hide'); });
+$('tpslOk').addEventListener('click', () => { if (Number($('mAmt').value) > pos.size + 1e-9 || !(Number($('mAmt').value) > 0)) { $('amtErr').classList.remove('hide'); return; } pos.amt = $('mAmt').value; pos.tp = $('mTp').value; pos.sl = $('mSl').value; $('slView').textContent = pos.sl; $('tpslModal').classList.add('hide'); });
+window.__pos = pos;
+</script></body></html>

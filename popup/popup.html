@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../ui/style.css">
+  <style>
+    body { min-width: 300px; padding: 12px 12px 16px; }
+    .card { padding: 14px; border-radius: 12px; margin-bottom: 10px; }
+
+    /* top bar */
+    .top { display: flex; align-items: center; gap: 10px; padding: 2px 2px 12px; }
+    .brand { width: 26px; height: 26px; border-radius: 7px; }
+    .top .ver { font-size: 11px; color: var(--text-3); font-weight: 500; }
+
+    /* status tiles */
+    .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+    .tile .k { display: flex; align-items: center; gap: 7px; font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .07em; font-weight: 650; }
+    .tile .k a { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 11.5px; font-weight: 600; }
+    .tile .v { margin-top: 4px; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* execution */
+    #liveBanner { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+    #liveBanner.hidden { display: none; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: blink 1.2s infinite; }
+    @keyframes blink { 50% { opacity: .3; } }
+
+    /* quick values */
+    .quick { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; margin-top: 12px; }
+    .q { display: block; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px 6px; transition: border-color .12s, box-shadow .12s; min-width: 0; cursor: text; }
+    .q:hover { border-color: var(--border-strong); }
+    .q:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .q .k { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .07em; font-weight: 650; }
+    .q .v { display: flex; align-items: baseline; gap: 3px; }
+    .q input { background: transparent; border: 0; padding: 0; height: 26px; font-size: 17px; font-weight: 650; box-shadow: none !important; min-width: 0; }
+    .q input::-webkit-inner-spin-button { display: none; }
+    .q .u { color: var(--text-3); font-weight: 600; font-size: 12px; }
+    .q select { height: 26px; padding: 0 18px 0 0; border: 0; background-color: transparent; background-position: right 0 center; font-size: 13px; font-weight: 650; box-shadow: none !important; }
+    #leverageView { display: block; height: 26px; line-height: 26px; font-size: 17px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+    #leverageView:hover { color: var(--accent); text-decoration: none; }
+    #offsetExample { margin-top: 8px; }
+    .opt + .opt { margin-top: 0; }
+    /* accordion */
+    details.acc { padding: 0; }
+    details.acc > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 13px 14px; cursor: pointer; user-select: none; border-radius: 12px; }
+    details.acc > summary::-webkit-details-marker { display: none; }
+    details.acc > summary:hover { background: var(--surface-2); }
+    .acc-title { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; font-weight: 650; }
+    .acc-sum { flex: 1; text-align: right; font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .acc-sum b { font-weight: 650; } .acc-sum .a { color: var(--green); } .acc-sum .k { color: var(--amber); } .acc-sum .o { color: var(--text-3); }
+    details.acc .chev { color: var(--text-3); transform: rotate(90deg); transition: transform .15s; }
+    details.acc[open] .chev { transform: rotate(-90deg); }
+    .acc-body { padding: 0 14px 12px; }
+    .acc-tools { display: flex; align-items: center; gap: 4px; padding: 2px 0 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+    details.acc > summary .small { height: 26px; margin: -4px 0; }
+    .opt { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); cursor: pointer; }
+    .opt .txt { flex: 1; min-width: 0; }
+    .opt .txt > div:first-child { font-weight: 600; font-size: 12.5px; }
+    .opt .hint { font-size: 11px; margin-top: 1px; }
+
+    /* sections */
+    .sec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-height: 28px; }
+    .sec-head h3 { margin: 0; flex: 1; }
+    .pending-card { border-color: rgba(240,164,58,.45); box-shadow: 0 0 0 3px rgba(240,164,58,.06), var(--shadow); }
+    .pending-card h3 { color: var(--amber); }
+
+    #preview { margin-top: 8px; font-size: 12px; }
+    #preview:empty { display: none; }
+    #preview .ok { color: var(--green); font-weight: 600; }
+    #preview .err { color: var(--red); }
+    #preview .order { color: var(--text-2); margin-top: 3px; font-variant-numeric: tabular-nums; }
+    #sendManual { margin-top: 10px; }
+
+    /* history entries */
+    .entry { position: relative; padding: 11px 0 11px 12px; border-top: 1px solid var(--border); }
+    .entry::before { content: ""; position: absolute; left: 0; top: 13px; bottom: 13px; width: 3px; border-radius: 3px; background: var(--border-strong); }
+    .entry.buy::before { background: var(--green); }
+    .entry.sell::before { background: var(--red); }
+    .entry.close::before { background: var(--amber); }
+    .entry:first-child { border-top: 0; padding-top: 2px; }
+    .entry:first-child::before { top: 4px; }
+    .entry:last-child { padding-bottom: 2px; }
+    .entry:last-child::before { bottom: 4px; }
+    .entry .top { display: flex; align-items: center; gap: 7px; padding: 0; }
+    .entry .when { flex: 1; text-align: right; color: var(--text-3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .entry .icon-btn { width: 24px; height: 24px; margin: -3px 0; }
+    .entry .summary { font-weight: 600; margin: 5px 0 1px; word-break: break-word; font-variant-numeric: tabular-nums; }
+    .entry .orders { font-size: 12px; color: var(--text-2); white-space: pre-line; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .entry .err { color: #ff9a9d; font-size: 12px; margin-top: 4px; }
+    .entry .actions { display: flex; gap: 8px; margin-top: 10px; }
+    .entry .actions button { height: 36px; }
+    .otype { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; background: var(--surface-3); color: var(--text-2); }
+    .otype.zone { background: var(--accent-soft); color: #9cc0ff; }
+    .otype.limit { background: rgba(160,120,255,.14); color: #c3a8ff; }
+    .watch { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: var(--accent-soft); border: 1px solid rgba(77,141,255,.25); font-size: 12px; flex-wrap: wrap; }
+    .watch .live-dot { background: var(--accent); }
+    .watch .actions { width: 100%; margin-top: 2px; }
+    .watch .actions button { height: 32px; }
+    .empty { color: var(--text-3); font-size: 12px; text-align: center; padding: 10px 0 4px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <img class="brand" src="../icons/icon48.png" alt="">
+    <h1>Signal Trader</h1>
+    <span class="ver grow" id="ver"></span>
+    <button class="icon-btn" id="openOptions" title="Settings" aria-label="Settings"><svg class="i l"><use href="#i-gear"/></svg></button>
+    <label class="switch" title="Listen to Telegram signals"><input type="checkbox" id="enabled"><span class="track"></span></label>
+  </div>
+
+  <div class="status-grid">
+    <div class="tile">
+      <div class="k"><span class="dot" id="tgDot"></span>Telegram<a href="#" id="tgFix" class="hidden">Set up</a></div>
+      <div class="v" id="tgText">…</div>
+    </div>
+    <div class="tile">
+      <div class="k"><span class="dot" id="cwDot"></span>Cwallet<a href="#" id="cwFix" class="hidden">Open</a></div>
+      <div class="v" id="cwText">…</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="seg" id="mode">
+      <button data-v="confirm"><svg class="i s"><use href="#i-hand"/></svg>Ask me first</button>
+      <button data-v="auto"><svg class="i s"><use href="#i-zap"/></svg>Auto trade</button>
+    </div>
+    <div class="banner live hidden" id="liveBanner"><span class="live-dot"></span>Live · orders are placed automatically</div>
+    <div class="quick">
+      <div class="q"><div class="k">Leverage</div><a href="#" id="leverageView" title="Change leverage on the settings page"></a></div>
+      <label class="q" title="Added to entry, SL and every TP"><div class="k">Offset</div><div class="v"><input type="number" id="priceOffset" step="any"><span class="u">pt</span></div></label>
+      <label class="q" title="How signals are entered. A message with LIMIT is always a limit order."><div class="k">Entry</div>
+        <select id="entryMode">
+          <option value="zone" title="Wait for the price in the zone, then market">Zone</option>
+          <option value="limit_best">Limit best</option>
+          <option value="limit_mid">Limit mid</option>
+          <option value="limit_worst">Limit worst</option>
+          <option value="market">Market</option>
+        </select></label>
+    </div>
+    <div class="hint" id="offsetExample"></div>
+    <label class="opt" title="Off: Cwallet's Order Confirmation window stays open and you click Confirm yourself">
+      <div class="txt"><div>Auto-click Cwallet's Confirm</div><div class="hint">In the Order Confirmation window after Buy / Sell</div></div>
+      <span class="switch"><input type="checkbox" id="autoConfirm"><span class="track"></span></span>
+    </label>
+  </div>
+
+  <details class="card acc" id="rulesBox">
+    <summary>
+      <span class="acc-title">Close messages</span>
+      <span class="acc-sum" id="rulesSum"></span>
+      <svg class="i s chev"><use href="#i-arrow"/></svg>
+    </summary>
+    <div class="acc-body">
+      <div class="acc-tools">
+        <span class="grow"></span>
+        <button class="ghost small" id="rulesAllAuto" title="Set every message type that is not Off to Auto">All auto</button>
+        <button class="ghost small" id="rulesAllAsk" title="Set every message type that is not Off to Ask">All ask</button>
+      </div>
+      <div id="closeRules" class="rules compact"></div>
+    </div>
+  </details>
+
+  <div class="card pending-card hidden" id="pendingPanel">
+    <div class="sec-head"><h3>Waiting for you</h3></div>
+    <div id="pending"></div>
+  </div>
+
+  <details class="card acc" id="pasteBox">
+    <summary>
+      <span class="acc-title">Paste a signal</span>
+      <span class="acc-sum"></span>
+      <button class="ghost small" id="pasteBtn" title="Paste from clipboard"><svg class="i s"><use href="#i-paste"/></svg>Paste</button>
+      <svg class="i s chev"><use href="#i-arrow"/></svg>
+    </summary>
+    <div class="acc-body">
+      <textarea id="manual" rows="4" placeholder="Sell: 3714 - 3718&#10;SL: 3725&#10;TP1: 3707&#10;TP2: 3690"></textarea>
+      <div id="preview"></div>
+      <button id="sendManual" class="primary block lg" disabled>Send to Cwallet<svg class="i s"><use href="#i-arrow"/></svg></button>
+    </div>
+  </details>
+
+  <div class="card">
+    <div class="sec-head"><h3>Recent</h3><button class="ghost small" id="clear">Clear</button></div>
+    <div id="history"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="../ui/icons.js"></script>
+  <script src="../lib/defaults.js"></script>
+  <script src="../ui/close-rules.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+.modal{position:fixed;top:30%;left:30%;background:#eee;padding:20px;border:1px solid #000}
+.hide{display:none}.tab{display:inline-block;padding:4px;cursor:pointer}.tab.active{font-weight:bold}
+.field{margin:6px 0}
+</style></head><body>
+<div class="pair">XAUUSDT Perpetual</div>
+<div class="order-form">
+  <div><span class="tab">Open</span><span class="tab">Close</span></div>
+  <div class="lev-row"><span>Cross</span> <button class="lev-btn" id="levBtn">10x</button></div>
+  <div class="types"><span class="tab type active" data-t="limit">Limit</span><span class="tab type" data-t="market">Market</span></div>
+  <div class="field" id="priceRow"><div class="lbl">Price</div><div><input class="num" id="price" type="text"><span>USDT</span></div></div>
+  <div class="field"><div class="lbl">Amount</div><div><input class="num" id="amount" type="text" placeholder="Min 1"><span>USDT</span></div></div>
+  <div class="pcts"><span class="pct">25%</span> <span class="pct">50%</span> <span class="pct">75%</span> <span class="pct">100%</span></div>
+  <div class="rangeRow"><input type="range" id="range" min="0" max="100" value="0"></div>
+  <div id="divSlider" class="hide" style="position:relative;width:200px;height:10px;background:#ccc"><div role="slider" style="position:absolute;left:0;width:10px;height:10px;background:#00f"></div></div>
+  <div class="avail">Available 1,000.00 USDT</div>
+  <div class="field"><label><input type="checkbox" id="tpslChk" style="opacity:0;position:absolute"><span>TP/SL</span></label></div>
+  <div id="tpsl" class="hide">
+    <div class="field"><div class="lbl">Take Profit</div><input id="tp" type="text" placeholder="TP trigger price"></div>
+    <div class="field"><div class="lbl">Stop Loss</div><input id="sl" type="text" placeholder="SL trigger price"></div>
+  </div>
+  <div><button class="buy" id="buyBtn">Open Long</button> <button class="sell" id="sellBtn">Open Short</button></div>
+</div>
+<div class="modal hide" id="levModal" role="dialog"><div>Adjust Leverage</div><input id="levInput" type="text"><button id="levOk">Confirm</button></div>
+<div class="modal hide" id="confModal" role="dialog"><div>Confirm order?</div><button id="confOk">Confirm</button><button>Cancel</button></div>
+<script>
+// "controlled" state like a React app: only updated via input events
+const state = { lev: 10, type: 'limit', price: '', amount: '', tp: '', sl: '', tpsl: false };
+window.__placed = [];
+for (const id of ['price','amount','tp','sl']) document.getElementById(id).addEventListener('input', e => state[id] = e.target.value);
+document.querySelectorAll('.type').forEach(t => t.addEventListener('click', () => {
+  state.type = t.dataset.t; document.querySelectorAll('.type').forEach(x => x.classList.toggle('active', x === t));
+  document.getElementById('priceRow').classList.toggle('hide', state.type === 'market');
+}));
+document.getElementById('levBtn').addEventListener('click', () => { document.getElementById('levModal').classList.remove('hide'); });
+let levVal = '';
+document.getElementById('levInput').addEventListener('input', e => levVal = e.target.value);
+document.getElementById('levOk').addEventListener('click', () => { state.lev = Number(levVal); document.getElementById('levBtn').textContent = state.lev + 'x'; document.getElementById('levModal').classList.add('hide'); });
+document.getElementById('tpslChk').closest('label').addEventListener('click', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  e.preventDefault(); state.tpsl = !state.tpsl; document.getElementById('tpsl').classList.toggle('hide', !state.tpsl);
+});
+// % of balance: the page itself writes the amount (like a real exchange)
+const BAL = 1000, amountEl = document.getElementById('amount');
+function setAmt(p) { const v = String(BAL * p / 100); amountEl.value = v; state.amount = v; }
+document.querySelectorAll('.pct').forEach(b => b.addEventListener('click', () => setAmt(parseFloat(b.textContent))));
+document.getElementById('range').addEventListener('input', e => setAmt(Number(e.target.value)));
+const ds = document.getElementById('divSlider');
+ds.addEventListener('mousedown', e => { const r = ds.getBoundingClientRect(); setAmt(Math.round((e.clientX - r.left) / r.width * 100)); });
+let pendingSide = null;
+for (const [id, side] of [['buyBtn','buy'],['sellBtn','sell']]) document.getElementById(id).addEventListener('click', () => { pendingSide = side; document.getElementById('confModal').classList.remove('hide'); });
+document.getElementById('confOk').addEventListener('click', () => {
+  window.__placed.push({ side: pendingSide, ...state }); document.getElementById('confModal').classList.add('hide');
+});
+</script></body></html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Signal Trader – Settings</title>
+  <link rel="stylesheet" href="../ui/style.css">
+  <style>
+    body { padding: 0; }
+    .layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+
+    /* sidebar */
+    aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 20px 14px; background: var(--surface); border-right: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .brand .sub { color: var(--text-3); font-size: 11px; }
+    .tabs { display: flex; flex-direction: column; gap: 2px; }
+    .tabs .label { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; font-weight: 650; padding: 0 10px 6px; }
+    .tabs button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-weight: 550; text-align: left; justify-content: flex-start; box-shadow: none; }
+    .tabs button:hover { background: var(--surface-2); color: var(--text); }
+    .tabs button.on { background: var(--accent-soft); color: var(--text); }
+    .tabs button.on .i { color: var(--accent); }
+    .tabs .warn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-left: auto; box-shadow: 0 0 0 3px var(--red-soft); }
+    .tabs .warn-dot.hidden { display: none; }
+    aside .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+    aside .pill { justify-content: flex-start; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    aside .saved { color: var(--text-3); font-size: 11px; padding: 0 4px; display: flex; align-items: center; gap: 6px; }
+    aside .saved .i { color: var(--green); }
+
+    /* content */
+    main { padding: 32px 40px 60px; max-width: 840px; width: 100%; }
+    .page-head { margin-bottom: 22px; }
+    .page-head h1 { font-size: 22px; letter-spacing: -.02em; }
+    .page-head p { color: var(--text-2); margin: 6px 0 0; font-size: 13px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 16px; }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: sticky; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 14px; z-index: 5; border-right: 0; border-bottom: 1px solid var(--border); }
+      .tabs { flex-direction: row; flex-wrap: wrap; } .tabs .label, aside .saved { display: none; }
+      aside .foot { margin: 0 0 0 auto; } aside .pill { width: auto; }
+      main { padding: 22px 18px 48px; }
+    }
+    @media (max-width: 620px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+    /* Telegram */
+    .connected { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--green-soft); border: 1px solid rgba(46,194,126,.28); border-radius: 12px; }
+    .connected .who { font-weight: 650; }
+    .ask { margin-top: 14px; padding: 16px; background: var(--accent-soft); border: 1px solid rgba(77,141,255,.3); border-radius: 12px; }
+    .ask .q { font-weight: 650; margin-bottom: 10px; }
+    details.howto { margin-top: 16px; color: var(--text-2); font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+    details.howto summary { cursor: pointer; color: var(--text); font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
+    details.howto summary::-webkit-details-marker { display: none; }
+    details.howto summary .i { color: var(--accent); }
+    details.howto ol { margin: 10px 0 2px 18px; padding: 0; } details.howto li { margin: 5px 0; }
+    .source { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+    .source + .source { margin-top: 8px; }
+    .source .name { font-weight: 600; }
+    .empty { padding: 18px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--amber); font-size: 12.5px; text-align: center; }
+    .chat-list { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; margin-top: 8px; }
+    .chat-list:empty { display: none; }
+    .chat-row { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--border); cursor: pointer; }
+    .chat-row:first-child { border-top: 0; }
+    .chat-row:hover { background: var(--surface-2); }
+
+    /* Trading */
+    .example { margin-top: 10px; padding: 11px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .example b { color: var(--text); font-weight: 600; }
+    .option-row:first-of-type { border-top: 0; padding-top: 0; }
+    .option-row select { width: 200px; }
+    input[type=range] { accent-color: var(--accent); }
+
+    /* Cwallet elements */
+    .el-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
+    .el-row:first-child { border-top: 0; }
+    .el-row .txt { flex: 1; min-width: 0; }
+    .el-row .name { font-weight: 550; display: flex; align-items: center; gap: 8px; }
+    .el-row .sel { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .el-row .sel.code { font-family: ui-monospace, Consolas, monospace; color: var(--text-2); }
+    details.optional { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+    details.optional summary { cursor: pointer; color: var(--text-2); font-weight: 600; font-size: 12.5px; }
+    .el-row .test { font-size: 11.5px; width: 92px; text-align: right; font-weight: 550; }
+    .test.yes { color: var(--green); } .test.no { color: var(--text-3); }
+    .danger-zone { border-color: rgba(240,85,90,.25); }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">
+      <img src="../icons/icon128.png" alt="">
+      <div><h1>Signal Trader</h1><div class="sub">Telegram → Cwallet</div></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <div class="label">Settings</div>
+      <button data-tab="telegram" class="on"><svg class="i"><use href="#i-send"/></svg>Telegram<span class="warn-dot hidden" id="tgWarn"></span></button>
+      <button data-tab="trading"><svg class="i"><use href="#i-trend"/></svg>Trading</button>
+      <button data-tab="cwallet"><svg class="i"><use href="#i-wallet"/></svg>Cwallet page</button>
+      <button data-tab="advanced"><svg class="i"><use href="#i-sliders"/></svg>Advanced</button>
+    </nav>
+    <div class="foot">
+      <span class="pill" id="tgChip"><span class="dot" id="tgDot"></span><span id="tgChipText">…</span></span>
+      <div class="saved"><svg class="i s"><use href="#i-check"/></svg>Changes save automatically</div>
+    </div>
+  </aside>
+<main>
+  <!-- ============ TELEGRAM ============ -->
+  <section data-tab="telegram">
+    <header class="page-head"><h1>Telegram</h1><p>Connect your account and choose which chats send signals.</p></header>
+    <div class="card">
+      <div class="card-head"><h2>Telegram account</h2></div>
+      <p class="card-sub">The extension reads signals with your own Telegram account, like the Telegram app. It never sends messages.</p>
+
+      <div id="tgConnected" class="connected hidden">
+        <span class="dot ok"></span>
+        <div class="grow"><div class="who" id="tgWho"></div><div class="hint">Logged in. Signals are read in the background.</div></div>
+        <button class="small" id="tgReconnect">Reconnect</button>
+        <button class="small danger" id="tgLogout">Log out</button>
+      </div>
+
+      <div id="tgLoginBox">
+        <div class="grid3">
+          <label class="field">api_id<input type="text" id="apiId" inputmode="numeric" placeholder="12345678" autocomplete="off"></label>
+          <label class="field">api_hash<input type="text" id="apiHash" placeholder="32 letters and numbers" autocomplete="off"></label>
+          <label class="field">Phone number<input type="text" id="phone" placeholder="+821012345678" autocomplete="off"></label>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="primary" id="tgLogin">Log in</button>
+          <span class="hint grow" id="tgLoginMsg"></span>
+        </div>
+        <details class="howto">
+          <summary><svg class="i s"><use href="#i-info"/></svg>Where do I get api_id and api_hash?</summary>
+          <ol>
+            <li>Open <a href="https://my.telegram.org/apps" target="_blank">my.telegram.org/apps</a> and log in with your phone number (the code arrives in the Telegram app).</li>
+            <li>Create an application once: any title and short name (letters and numbers, no word "telegram"), platform Desktop.</li>
+            <li>Copy <b>App api_id</b> and <b>App api_hash</b> into the boxes above, then click <b>Log in</b>.</li>
+          </ol>
+        </details>
+      </div>
+
+      <div id="tgAsk" class="ask hidden">
+        <div class="q" id="tgAskText"></div>
+        <div class="row">
+          <input type="text" id="tgAskInput" autocomplete="one-time-code">
+          <button class="primary" id="tgAskSend">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Signal sources</h2></div>
+      <p class="card-sub">Only messages from these chats are read as signals.</p>
+      <div id="watchList"></div>
+      <div class="row" style="margin-top:12px">
+        <input type="text" id="addLink" placeholder="Link, @name or chat ID, e.g. https://t.me/TaniaSmartAlertsBot or -1003136521125">
+        <button class="primary" id="addLinkBtn"><svg class="i s"><use href="#i-plus"/></svg>Add</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost small" id="loadChats"><svg class="i s"><use href="#i-search"/></svg>Choose from my chats…</button>
+        <span class="hint grow" id="chatMsg"></span>
+      </div>
+      <div id="chatPicker" class="hidden">
+        <input type="text" id="chatSearch" placeholder="Search chats…" style="margin-top:8px">
+        <div id="chatList" class="chat-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TRADING ============ -->
+  <section data-tab="trading" class="hidden">
+    <header class="page-head"><h1>Trading</h1><p>How signals become orders, alerts and close actions.</p></header>
+    <div class="card">
+      <div class="card-head"><h2>When a signal arrives</h2></div>
+      <p class="card-sub">Choose whether you confirm each order or it is placed automatically.</p>
+      <div class="seg" id="modeSeg">
+        <button data-v="confirm"><svg class="i s"><use href="#i-hand"/></svg>Ask me first</button>
+        <button data-v="auto"><svg class="i s"><use href="#i-zap"/></svg>Trade automatically</button>
+      </div>
+      <div class="option-row" style="margin-top:14px; border-top:0">
+        <div class="txt"><div>Listen to Telegram</div><div class="hint">Turn off to pause all signals.</div></div>
+        <label class="switch"><input type="checkbox" id="enabled" data-save><span class="track"></span></label>
+      </div>
+      <div id="liveBanner" class="banner live hidden" style="margin-top:12px">Live: real orders are placed on Cwallet without asking.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Alerts</h2><button class="small" id="testAlert"><svg class="i s"><use href="#i-bell"/></svg>Test alert</button></div>
+      <p class="card-sub">So you never miss a signal in "Ask me first" mode.</p>
+      <div class="option-row">
+        <div class="txt"><div>Pop-up window</div><div class="hint">Opens a window in front of everything with Place order / Ignore.</div></div>
+        <label class="switch"><input type="checkbox" id="alertWindow" data-save><span class="track"></span></label>
+      </div>
+      <div class="option-row">
+        <div class="txt"><div>Sound</div><div class="hint">A chime for new signals, and a short sound when an order is placed or fails.</div></div>
+        <label class="switch"><input type="checkbox" id="alertSound" data-save><span class="track"></span></label>
+      </div>
+      <div class="option-row">
+        <div class="txt"><div>Repeat the sound until I respond</div><div class="hint">Every 6 seconds until you place or ignore the signal.</div></div>
+        <label class="switch"><input type="checkbox" id="alertRepeat" data-save><span class="track"></span></label>
+      </div>
+      <div class="option-row" style="padding-bottom:0">
+        <div class="txt"><div>Volume</div></div>
+        <input type="range" id="alertVolume" min="5" max="100" step="5" data-save style="width:200px">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Order</h2></div>
+      <p class="card-sub">Used for every signal. Every order uses 100% of your available balance (the Size slider is moved to 100%).</p>
+      <div class="grid2">
+        <label class="field">Leverage
+          <div class="affix"><input type="number" id="leverage" min="1" max="500" data-save><span>x</span></div>
+          <span class="hint">Applied to the open Cwallet page when you change it here. Orders never change it.</span>
+        </label>
+        <div id="levMsg" class="hidden" style="grid-column:1/-1"></div>
+        <label class="field">Entry price
+          <select id="entryMode" data-save>
+            <option value="zone">Wait for the price in the zone, then market</option>
+            <option value="limit_best">Limit · best price of the zone</option>
+            <option value="limit_mid">Limit · middle of the zone</option>
+            <option value="limit_worst">Limit · worst price (fills faster)</option>
+            <option value="market">Market · right now</option>
+          </select>
+        </label>
+        <label class="field" id="zoneGapField">Entry window
+          <div class="affix"><input type="number" id="zoneWidth" min="0.1" max="20" step="0.1" data-save><span>points wide</span></div>
+          <div class="affix" style="margin-top:6px"><input type="number" id="zoneInset" min="0" max="20" step="0.1" data-save><span>inside the zone edge</span></div>
+          <div class="affix" style="margin-top:6px"><input type="number" id="zoneBetter" min="0" max="20" step="0.1" data-save><span>better price also OK</span></div>
+          <span class="hint">BUY 3709.5 – 3712.5 → enters at 3710 – 3711 (the low side). SELL uses the high side. One price → ± half the width. "Better price": a BUY also enters up to this far below the window (a SELL above it), never at the stop loss; 0 = only inside the window. A message with "LIMIT" is always a limit order.</span>
+        </label>
+        <label class="field" id="zoneWaitField">Wait for the zone up to
+          <div class="affix"><input type="number" id="zoneWaitMin" min="1" max="1440" data-save><span>minutes</span></div>
+        </label>
+        <label class="field">Take profit
+          <select id="tpMode" data-save>
+            <option value="tp1">TP1</option>
+            <option value="tp2">TP2</option>
+            <option value="last">Last TP</option>
+            <option value="split">Split: one order per TP</option>
+          </select>
+        </label>
+      </div>
+      <div class="option-row" style="margin-top:14px; border-top:0; padding-bottom:0">
+        <div class="txt"><div>Click Cwallet's confirm button automatically</div><div class="hint">Off: after Buy/Sell, Cwallet's confirm window stays open and you click Confirm yourself.</div></div>
+        <label class="switch"><input type="checkbox" id="autoConfirm" data-save><span class="track"></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Close messages</h2></div>
+      <p class="card-sub">What to do on your open Cwallet position for each kind of message from the channel. <b>Ask</b>: alert + Do it / Ignore. <b>Auto</b>: done right away. <b>Off</b>: ignored.</p>
+      <div id="closeRules" class="rules"></div>
+      <p class="hint" style="margin-top:12px">Messages like "TP1 hit, hold" are always ignored. Small positions close in Cwallet's steps (0.001 XAU), rounded down.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Price offset</h2></div>
+      <p class="card-sub">Added to the entry, SL and every TP before sending to Cwallet. Use a negative number to subtract.</p>
+      <div style="max-width:200px">
+        <div class="affix"><input type="number" id="priceOffset" step="any" data-save><span>points</span></div>
+      </div>
+      <div class="example" id="offsetExample"></div>
+    </div>
+  </section>
+
+  <!-- ============ CWALLET ============ -->
+  <section data-tab="cwallet" class="hidden">
+    <header class="page-head"><h1>Cwallet page</h1><p>The page where orders are placed, and the elements the extension clicks.</p></header>
+    <div class="card">
+      <div class="card-head"><h2>Trading page</h2></div>
+      <p class="card-sub">The Cwallet futures page where orders are placed. Keep it open and logged in.</p>
+      <div class="row">
+        <input type="text" id="tradeUrl" placeholder="https://cwallet.com/..." data-save>
+        <button id="openCwallet"><svg class="i s"><use href="#i-external"/></svg>Open</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Page elements</h2>
+        <button class="primary small" id="testAll">Test all</button>
+      </div>
+      <p class="card-sub">Most elements are found automatically. If one is not, click <b>Pick</b>, then click that element on the Cwallet page.
+        Open the TP/SL and leverage boxes on Cwallet first, so their elements are visible.</p>
+      <div class="hint" id="testMsg" style="margin:-6px 0 8px"></div>
+      <div id="selectors"></div>
+      <details class="optional"><summary>Optional elements</summary><div id="selectorsOptional"></div></details>
+    </div>
+  </section>
+
+  <!-- ============ ADVANCED ============ -->
+  <section data-tab="advanced" class="hidden">
+    <header class="page-head"><h1>Advanced</h1><p>Fine-tuning and troubleshooting. Most people never need this.</p></header>
+    <div class="card">
+      <div class="card-head"><h2>Signals</h2></div>
+      <div class="grid2" style="margin-top:12px">
+        <label class="field">Default symbol
+          <input type="text" id="defaultSymbol" placeholder="XAUUSDT" data-save>
+          <span class="hint">Used when the signal names no symbol.</span>
+        </label>
+        <label class="field">Symbol names (signal = Cwallet)
+          <textarea id="symbolAliases" rows="3" data-save></textarea>
+        </label>
+        <label class="field">Ignore signals older than
+          <div class="affix"><input type="number" id="maxSignalAgeSec" min="30" data-save><span>seconds</span></div>
+        </label>
+        <label class="field">"Ask me first" signals expire after
+          <div class="affix"><input type="number" id="confirmTimeoutMin" min="1" data-save><span>minutes</span></div>
+        </label>
+        <label class="field">Ignore the same signal again for
+          <div class="affix"><input type="number" id="dedupeHours" min="0" data-save><span>hours</span></div>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Cwallet form</h2></div>
+      <div class="grid2" style="margin-top:12px">
+        <label class="field">Delay after each click
+          <div class="affix"><input type="number" id="stepDelay" min="50" max="5000" data-save><span>ms</span></div>
+          <span class="hint">Increase if Cwallet is slow and steps are missed.</span>
+        </label>
+        <label class="field">Price decimals
+          <input type="number" id="priceDecimals" min="0" max="8" data-save>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Troubleshooting</h2><button class="small" id="copyLastError"><svg class="i s"><use href="#i-copy"/></svg>Copy details of the last failure</button></div>
+      <p class="card-sub" style="margin:0" id="lastErrorText">If an order fails, copy its details here and send them to support. They include the steps taken and the HTML of the Cwallet form.</p>
+    </div>
+
+    <div class="card danger-zone">
+      <div class="card-head"><h2>Reset</h2><button class="danger" id="reset">Reset to defaults</button></div>
+      <p class="card-sub" style="margin:0">Restores all settings. Your Telegram login, signal sources and picked Cwallet elements are kept.</p>
+    </div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../ui/icons.js"></script>
+<script src="../lib/defaults.js"></script>
+<script src="../ui/close-rules.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

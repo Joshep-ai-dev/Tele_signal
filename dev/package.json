@@ -1,0 +1,16 @@
+{
+  "name": "telegram-cwallet-signal-trader",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Chrome extension: Telegram signals (account or bot) -> Cwallet orders",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/parser.test.js && node test/dom.test.js && node test/extension.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "teleproto": "1.237.0"
+  }
+}

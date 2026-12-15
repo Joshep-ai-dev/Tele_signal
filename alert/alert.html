@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>New signal – Signal Trader</title>
+  <link rel="stylesheet" href="../ui/style.css">
+  <style>
+    body { padding: 16px 16px 14px; }
+    .head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .head img { width: 26px; height: 26px; border-radius: 7px; }
+    .head .tag { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
+    .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); animation: pulse 1.1s infinite; }
+    @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(240,164,58,.7); } 50% { box-shadow: 0 0 0 6px rgba(240,164,58,0); } }
+    .sig { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; padding: 16px 16px 14px 19px; background: var(--surface); box-shadow: var(--shadow); }
+    .sig::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--amber); }
+    .sig.buy::before { background: var(--green); } .sig.sell::before { background: var(--red); }
+    .sig + .sig { margin-top: 12px; }
+    .side { font-size: 20px; font-weight: 750; letter-spacing: .01em; }
+    .meta { color: var(--text-3); font-size: 12px; }
+    .prices { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 14px 0 12px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    .prices div:nth-child(odd) { color: var(--text-3); font-weight: 550; font-size: 12px; align-self: center; }
+    .prices div:nth-child(even) { font-weight: 650; text-align: right; }
+    .left { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 8px; margin-top: 14px; }
+    .actions button { height: 42px; font-size: 14px; }
+    .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <img src="../icons/icon48.png" alt="">
+    <h1 class="grow">New signal</h1>
+    <span class="tag"><span class="pulse"></span>Waiting for you</span>
+  </div>
+  <div id="demo" class="banner info hidden" style="margin-bottom:12px">This is a test alert. Nothing will be ordered.</div>
+  <div id="list"></div>
+  <div class="foot">
+    <button class="ghost small" id="mute"><svg class="i s"><use href="#i-mute"/></svg>Stop sound</button>
+    <button class="ghost small" id="close">Close</button>
+  </div>
+  <script src="../ui/icons.js"></script>
+  <script src="alert.js"></script>
+</body>
+</html>
