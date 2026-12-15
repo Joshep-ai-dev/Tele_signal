@@ -140,6 +140,7 @@ t('close messages: one rule per message type', () => {
   assert.strictEqual(rule('XAUUSD CLOSE PARTIAL 107+ PIPS PROFIT', { pctPartial: 40 }), 'Partial:40');
   assert.strictEqual(rule('XAUUSD CLOSE PARTIAL 106+ PIPS PROFIT'), 'Partial:50');
   assert.strictEqual(rule('XAUUSD CLOSE PARTIAL 106+ PIPS PROFIT', { pctPartial: 30 }), 'Partial:30');
+  assert.strictEqual(rule('XAUUSD RUNNING WITH 161+ PIPS PROFIT ✅  \nSMALL LOT HOLDERS CAN CLOSE FULLY FOR PROFITS 🔥💯'), 'SmallLot:100');
   assert.strictEqual(rule('close 30% now'), 'Partial:30');
   assert.strictEqual(rule('CLOSE ALL'), 'CloseAll:100');
   assert.strictEqual(rule("Let's fully close Gold for a 45+ pips profit"), 'CloseAll:100');

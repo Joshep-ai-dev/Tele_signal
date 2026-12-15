@@ -155,12 +155,15 @@ async function applyWatch(ids) {
   if (!entities.length) return;
   // watch() also polls the channels, so signals arrive even when Telegram does not push them.
   S.stopWatch = client.updates.watch(entities, onUpdate, {
-    events: ['newMessage', 'newChannelMessage', 'editMessage', 'editChannelMessage']
+    events: ['newMessage', 'newChannelMessage', 'editMessage', 'editChannelMessage'],
+    backfill: 20   // after a long gap, still deliver its last 20 messages (too old ones are dropped by age)
   });
 }
 
 function onUpdate(update) {
-  if (update.missed) return;
+  // `missed` updates were not pushed live: fetched by polling the channel (Telegram often does not push busy
+  // channels), after a reconnect or a restart. They are kept: the background drops old messages (maxSignalAgeSec,
+  // logged as "expired") and the same message twice (chat:message id).
   const m = update.message;
   if (!m || m.className !== 'Message' || !m.peerId) return;
   // In a private chat (e.g. with a signal bot) only the other side's messages count, not what you type.
