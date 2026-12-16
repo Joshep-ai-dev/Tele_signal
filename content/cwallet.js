@@ -100,6 +100,12 @@
     return norm(parts.filter(Boolean).join(' | '));
   }
 
+  function directInputLabel(el) {
+    const parts = [el.placeholder, el.getAttribute('aria-label'), el.getAttribute('name'), el.id, el.getAttribute('title')];
+    if (el.labels) for (const label of el.labels) parts.push(label.textContent);
+    return norm(parts.filter(Boolean).join(' | '));
+  }
+
   function findInput(h) {
     const roots = h.inDialog ? dialogs() : [document.body];
     const all = [];
@@ -107,6 +113,10 @@
       for (const el of root.querySelectorAll(INPUT_SEL)) {
         if (el.disabled || el.readOnly || !isVisible(el)) continue;
         all.push(el);
+        // Prefer the field's own label over nearby form text. In Limit mode Cwallet
+        // renders Price and Size in the same form, so ancestor text can mention both.
+        const direct = directInputLabel(el);
+        if (h.label.test(direct) && !(h.exclude && h.exclude.test(direct))) return el;
         const label = inputLabel(el);
         if (h.label.test(label) && !(h.exclude && h.exclude.test(label))) return el;
       }
@@ -488,21 +498,31 @@
       L(`${label} → size box shows ${v}`);
       return v;
     };
+    const fillMaxAmount = async () => {
+      const el = resolve('sizeInput', sel);
+      if (!el) return null;
+      const max = maxOrderValue(el, order.side, sel);
+      if (!max || !(max.value > 0)) return null;
+      const dec = Number(cfg.sizeDecimals ?? 2), f = Math.pow(10, dec);
+      const amount = Math.floor(max.value * Math.min(pct, 100) / 100 * f + 1e-9) / f;
+      if (!(amount > 0)) return null;
+      await fill(el, String(amount), 'Size', L);
+      L(`Size = ${pct}% of ${max.value} USDT (Cwallet's "${max.text}") = ${amount}`);
+      return String(amount);
+    };
 
     // Cwallet shows the largest order per side ("Buy 11.1 USDT" / "Sell 11.1 USDT" under the slider,
     // "Max 11.12 USDT" under the buttons): type that × % into the Size box (unit USDT) - this can be checked,
     // unlike the slider, whose result is not shown as text.
-    if ((method === 'auto' || method === 'balance') && sizeEl && sizeUnit(sizeEl) !== '%') {
-      const max = maxOrderValue(sizeEl, order.side, sel);
-      if (max && max.value > 0) {
-        const dec = Number(cfg.sizeDecimals ?? 2), f = Math.pow(10, dec);
-        const amount = Math.floor(max.value * Math.min(pct, 100) / 100 * f + 1e-9) / f;
-        if (amount > 0) {
-          await fill(sizeEl, String(amount), 'Size', L);
-          L(`Size = ${pct}% of ${max.value} USDT (Cwallet's "${max.text}") = ${amount}`);
-          return String(amount);
-        }
-      } else L('Max order value not shown on the page, using the slider');
+    // Limit orders should use Cwallet's own percentage control first. Typing an
+    // absolute USDT amount here can leave the Limit form's percentage slider at 0%.
+    const preferPercentControl = order.type === 'limit' && method === 'auto';
+    if (!preferPercentControl && (method === 'auto' || method === 'balance') && sizeEl && sizeUnit(sizeEl) !== '%') {
+      if (sizeEl) {
+        const amount = await fillMaxAmount();
+        if (amount) return amount;
+      }
+      L('Max order value not shown on the page, using the slider');
     }
 
     if (want('input') && sel.percentInput) {
@@ -560,10 +580,19 @@
           L(`Slider handle is at ${Math.round(at)}%`);
           if (Math.abs(at - pct) <= 4) return pct + ' %';
         }
+        if (preferPercentControl) {
+          const amount = await fillMaxAmount();
+          if (amount) return amount;
+        }
         L('Page around the size area (send this to support): ' + sizeAreaHtml(anchor));
         throw new Error(`${last || 'Moved the size slider to ' + pct + '%'}, but the size box is still empty. Send "Copy details of the last failure" (Settings → Advanced) to support.`);
       }
       if (method === 'slider') throw new Error('Size slider not found. Pick the "Size % slider".');
+    }
+
+    if (preferPercentControl) {
+      const amount = await fillMaxAmount();
+      if (amount) return amount;
     }
 
     if (want('balance')) {
