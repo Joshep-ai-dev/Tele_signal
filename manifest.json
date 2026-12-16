@@ -9,7 +9,9 @@
   "host_permissions": [
     "https://api.telegram.org/*",
     "https://cwallet.com/*",
-    "https://*.cwallet.com/*"
+    "https://*.cwallet.com/*",
+    "https://taniasmart.com/*",
+    "https://*.taniasmart.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -35,6 +37,11 @@
     {
       "matches": ["https://cwallet.com/*", "https://*.cwallet.com/*"],
       "js": ["content/cwallet.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://taniasmart.com/*", "https://*.taniasmart.com/*"],
+      "js": ["content/taniasmart.js"],
       "run_at": "document_idle"
     }
   ]

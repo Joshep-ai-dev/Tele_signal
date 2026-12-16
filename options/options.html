@@ -253,11 +253,18 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Price offset</h2></div>
-      <p class="card-sub">Added to the entry, SL and every TP before sending to Cwallet. Use a negative number to subtract.</p>
-      <div style="max-width:200px">
-        <div class="affix"><input type="number" id="priceOffset" step="any" data-save><span>points</span></div>
+      <div class="card-head"><h2>Gold price conversion</h2></div>
+      <p class="card-sub">Automatically translate TaniaSmart XAUUSD entry, SL and TP prices to Cwallet XAUUSDT using both live prices when the order is sent.</p>
+      <div class="option-row">
+        <div class="txt"><div>Use live XAUUSD → XAUUSDT difference</div><div class="hint">Cwallet price − TaniaSmart price is added to entry, SL and TP. If either live quote is unavailable, the order stops.</div></div>
+        <label class="switch"><input type="checkbox" id="autoPriceConversion" data-save><span class="track"></span></label>
       </div>
+      <label class="field" style="margin-top:12px">TaniaSmart live XAUUSD price selector <span class="hint">Auto-detected when blank. If detection fails, click Pick and then click the live price on TaniaSmart.</span>
+        <div class="row"><input type="text" id="taniaPriceSelector" placeholder="Automatic detection" data-save><button id="pickTaniaPrice">Pick on TaniaSmart</button></div>
+      </label>
+      <label class="field" id="manualOffsetRow" style="margin-top:12px">Manual price offset (used only when live conversion is off)
+        <div class="affix" style="max-width:200px"><input type="number" id="priceOffset" step="any" data-save><span>points</span></div>
+      </label>
       <div class="example" id="offsetExample"></div>
     </div>
   </section>

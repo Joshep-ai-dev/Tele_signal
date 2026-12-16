@@ -127,7 +127,8 @@
     <div class="banner live hidden" id="liveBanner"><span class="live-dot"></span>Live · orders are placed automatically</div>
     <div class="quick">
       <div class="q"><div class="k">Leverage</div><a href="#" id="leverageView" title="Change leverage on the settings page"></a></div>
-      <label class="q" title="Added to entry, SL and every TP"><div class="k">Offset</div><div class="v"><input type="number" id="priceOffset" step="any"><span class="u">pt</span></div></label>
+      <label class="q" id="manualOffsetControl" title="Added to entry, SL and every TP"><div class="k">Offset</div><div class="v"><input type="number" id="priceOffset" step="any"><span class="u">pt</span></div></label>
+      <div class="q hidden" id="autoOffsetControl" title="Live Cwallet XAUUSDT minus TaniaSmart XAUUSD"><div class="k">Live Δ</div><div class="v" id="liveOffset">—</div></div>
       <label class="q" title="How signals are entered. A message with LIMIT is always a limit order."><div class="k">Entry</div>
         <select id="entryMode">
           <option value="zone" title="Wait for the price in the zone, then market">Zone</option>
@@ -138,6 +139,7 @@
         </select></label>
     </div>
     <div class="hint" id="offsetExample"></div>
+    <div class="hint" id="livePriceDetails" aria-live="polite"></div>
     <label class="opt" title="Off: Cwallet's Order Confirmation window stays open and you click Confirm yourself">
       <div class="txt"><div>Auto-click Cwallet's Confirm</div><div class="hint">In the Order Confirmation window after Buy / Sell</div></div>
       <span class="switch"><input type="checkbox" id="autoConfirm"><span class="track"></span></span>

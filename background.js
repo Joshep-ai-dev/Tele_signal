@@ -2,6 +2,7 @@
 importScripts('lib/defaults.js', 'lib/parser.js');
 
 const CWALLET_URLS = ['https://cwallet.com/*', 'https://*.cwallet.com/*'];
+const TANIA_URLS = ['https://taniasmart.com/*', 'https://*.taniasmart.com/*'];
 const ICON = 'icons/icon128.png';
 const MAX_HISTORY = 100;
 const TG_KEYS = ['tgSource', 'apiId', 'apiHash', 'phone', 'botToken'];
@@ -90,7 +91,9 @@ async function rebuildPending(s) {
     for (const e of history) {
       if (e.status !== 'pending' || e.type === 'action' || !e.signal) continue;
       try {
-        const orders = TSParser.buildOrders(e.signal, orderSettings(s, e.text));
+        const settings = orderSettings(s, e.text);
+        if (s.autoPriceConversion && e.priceBasis && !isCopiedOrder(e.text)) settings.priceOffset = e.priceBasis.offset;
+        const orders = TSParser.buildOrders(e.signal, settings);
         e.orders = orders;
         e.zone = orders[0] && orders[0].zone ? orders[0].zone : null;
         changed = true;
@@ -252,8 +255,15 @@ async function handleIncoming(text, meta) {
     }
   }
 
-  let orders;
-  try { orders = TSParser.buildOrders(sig, orderSettings(s, text)); }
+  let orders, priceBasis = null;
+  const buildSettings = orderSettings(s, text);
+  try {
+    if (s.autoPriceConversion && !isCopiedOrder(text)) {
+      priceBasis = await readPriceBasis(s, sig.symbol);
+      buildSettings.priceOffset = priceBasis.offset;
+    }
+    orders = TSParser.buildOrders(sig, buildSettings);
+  }
   catch (e) {
     await addHistory({ id: newId(), time: Date.now(), source: meta.source, chat: meta.chat, text, signal: sig, status: 'invalid', error: e.message });
     return { ok: false, error: e.message };
@@ -261,7 +271,7 @@ async function handleIncoming(text, meta) {
 
   const autoRun = !!(meta.execute || s.mode === 'auto');
   const zone = orders[0] && orders[0].zone ? orders[0].zone : null;
-  const entry = { id: newId(), time: Date.now(), source: meta.source, chat: meta.chat || '', chatId: meta.chatId || 'manual', text, signal: sig, summary: describe(sig), orders, zone, status: autoRun ? 'queued' : 'pending', log: [] };
+  const entry = { id: newId(), time: Date.now(), source: meta.source, chat: meta.chat || '', chatId: meta.chatId || 'manual', text, signal: sig, summary: describe(sig), orders, zone, priceBasis, status: autoRun ? 'queued' : 'pending', log: [] };
   await addHistory(entry);
 
   if (autoRun) {
@@ -462,11 +472,19 @@ async function executeEntry(id) {
         if (back && back.id !== tabId) await chrome.tabs.update(back.id, { active: true }).catch(() => {});
       }
     }
-    for (let i = 0; !isAction && i < entry.orders.length; i++) {
-      if (entry.orders.length > 1) log.push(`--- Order ${i + 1} of ${entry.orders.length} ---`);
+    let ordersToExecute = entry.orders || [];
+    if (!isAction && s.autoPriceConversion && !isCopiedOrder(entry.text)) {
+      const basis = await readPriceBasis(s, entry.signal.symbol, tabId);
+      const buildSettings = { ...orderSettings(s, entry.text), priceOffset: basis.offset };
+      ordersToExecute = TSParser.buildOrders(entry.signal, buildSettings);
+      await updateHistory(id, { orders: ordersToExecute, zone: ordersToExecute[0]?.zone || null, priceBasis: basis });
+      log.push(`Live price conversion: TaniaSmart XAUUSD ${basis.source} → Cwallet XAUUSDT ${basis.target}; applied ${basis.offset >= 0 ? '+' : ''}${basis.offset} to entry, SL and TP`);
+    }
+    for (let i = 0; !isAction && i < ordersToExecute.length; i++) {
+      if (ordersToExecute.length > 1) log.push(`--- Order ${i + 1} of ${ordersToExecute.length} ---`);
       const res = await sendToTab(tabId, {
         type: 'EXECUTE_ORDER',
-        order: entry.orders[i],
+        order: ordersToExecute[i],
         cfg: {
           selectors: s.selectors, dryRun: false, stepDelay: s.stepDelay, autoConfirm: s.autoConfirm !== false,
           percentMethod: s.percentMethod, percentTimesLeverage: s.percentTimesLeverage, sizeDecimals: s.sizeDecimals
@@ -534,6 +552,30 @@ async function ensureContentScript(tabId) {
     if (r && r.ok) return;
   } catch { /* not injected yet */ }
   await chrome.scripting.executeScript({ target: { tabId }, files: ['content/cwallet.js'] });
+}
+
+async function ensureTaniaContentScript(tabId) {
+  try {
+    const r = await chrome.tabs.sendMessage(tabId, { type: 'PING_TANIA' }, { frameId: 0 });
+    if (r && r.ok) return;
+  } catch { /* not injected yet */ }
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['content/taniasmart.js'] });
+}
+
+async function readPriceBasis(s, symbol, knownCwalletTabId = null, timeout = 15000) {
+  if (!/^XAU/i.test(symbol || '')) throw new Error('Live price conversion is only available for XAUUSD signals.');
+  const tabs = await chrome.tabs.query({ url: TANIA_URLS });
+  const taniaTab = tabs.find(t => t.active) || tabs[0];
+  if (!taniaTab) throw new Error('Open TaniaSmart’s XAUUSD chart to read its live price before placing this signal.');
+  await ensureTaniaContentScript(taniaTab.id);
+  const source = await chrome.tabs.sendMessage(taniaTab.id, { type: 'READ_TANIA_PRICE', selector: s.taniaPriceSelector || '' }, { frameId: 0 });
+  if (!source?.ok || !(Number(source.price) > 0)) throw new Error(source?.error || 'Could not read the TaniaSmart XAUUSD quote. Use “Pick on TaniaSmart” in settings to select its price.');
+
+  const cwTabId = knownCwalletTabId || await ensureCwalletTab(s, symbol);
+  const target = await sendToTab(cwTabId, { type: 'READ_PRICE', selectors: s.selectors, ref: Number(source.price) }, timeout);
+  if (!target?.ok || !(Number(target.price) > 0)) throw new Error(target?.error || 'Could not read the live Cwallet XAUUSDT quote. Open/reload the Cwallet futures page and set its price selector if needed.');
+  const offset = Number((Number(target.price) - Number(source.price)).toFixed(Number(s.priceDecimals) || 2));
+  return { source: Number(source.price), target: Number(target.price), offset, at: Date.now() };
 }
 
 function sendToTab(tabId, msg, timeout = 30000) {
@@ -669,6 +711,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await chrome.storage.session.set({ price: { value: msg.price, from: msg.from, time: Date.now() } });
         return { ok: true };
 
+      case 'GET_PRICE_BASIS': {
+        const s = await getSettings();
+        if (!s.autoPriceConversion) return { ok: false, disabled: true, error: 'Live conversion is turned off.' };
+        const [cwTabs, taniaTabs] = await Promise.all([chrome.tabs.query({ url: CWALLET_URLS }), chrome.tabs.query({ url: TANIA_URLS })]);
+        if (!cwTabs.length) return { ok: false, error: 'Open the Cwallet XAUUSDT futures page.' };
+        if (!taniaTabs.length) return { ok: false, error: 'Open TaniaSmart with its XAUUSD price.' };
+        const cwTabId = (cwTabs.find(t => t.active) || cwTabs[0]).id;
+        try {
+          await ensureContentScript(cwTabId);
+          return { ok: true, ...(await readPriceBasis(s, s.defaultSymbol, cwTabId, 2500)) };
+        }
+        catch (e) { return { ok: false, error: e.message }; }
+      }
+
       case 'ALERT_STOP':
         await sound('stop');
         return { ok: true };
@@ -749,6 +805,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const tab = await chrome.tabs.update(tabId, { active: true });
         await chrome.windows.update(tab.windowId, { focused: true });
         await chrome.tabs.sendMessage(tabId, { type: 'START_PICKER', key: msg.key, label: msg.label, kind: msg.kind }, { frameId: 0 });
+        return { ok: true };
+      }
+
+      case 'START_TANIA_PRICE_PICKER': {
+        const tabs = await chrome.tabs.query({ url: TANIA_URLS });
+        const tab = tabs.find(t => t.active) || tabs[0];
+        if (!tab) return { ok: false, error: 'Open TaniaSmart’s XAUUSD chart first.' };
+        await ensureTaniaContentScript(tab.id);
+        const active = await chrome.tabs.update(tab.id, { active: true });
+        await chrome.windows.update(active.windowId, { focused: true });
+        await chrome.tabs.sendMessage(tab.id, { type: 'START_TANIA_PRICE_PICKER' }, { frameId: 0 });
+        return { ok: true };
+      }
+
+      case 'TANIA_PRICE_PICKED': {
+        await saveSettings({ taniaPriceSelector: msg.selector || '' });
+        chrome.notifications.create('tania_pick_' + Date.now(), { type: 'basic', iconUrl: ICON, title: 'TaniaSmart price selected', message: msg.selector || '' });
         return { ok: true };
       }
 

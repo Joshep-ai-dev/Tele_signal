@@ -14,6 +14,8 @@ function h(tag, props = {}, ...kids) {
 }
 
 let state = null;
+let liveBasis = null;
+let priceReadBusy = false;
 
 const sizeText = o => o.sizeMode === 'none' || o.size == null ? '' : o.sizeMode === 'percent' ? o.size + '%' : o.size;
 
@@ -75,11 +77,47 @@ function renderSettings() {
     .flatMap(([c, t, cls], i) => [i ? ' · ' : '', h('span', { class: cls }, h('b', {}, c), ' ' + t)]));
   for (const b of $('mode').children) b.classList.toggle('on', b.dataset.v === s.mode);
   $('liveBanner').classList.toggle('hidden', s.mode !== 'auto');
+  const liveConversion = !!s.autoPriceConversion;
+  $('manualOffsetControl').classList.toggle('hidden', liveConversion);
+  $('autoOffsetControl').classList.toggle('hidden', !liveConversion);
   for (const id of ['priceOffset']) if (document.activeElement !== $(id)) $(id).value = s[id];
   $('leverageView').textContent = s.leverage + 'x';
   if (document.activeElement !== $('entryMode')) $('entryMode').value = s.entryMode || 'zone';
   const off = Number(s.priceOffset) || 0;
-  $('offsetExample').textContent = off ? `Offset ${off > 0 ? '+' : ''}${off}: signal 3714 → Cwallet ${+(3714 + off).toFixed(8)}` : 'No price offset';
+  $('offsetExample').textContent = liveConversion
+    ? 'Live difference is applied to entry, SL and TP.'
+    : off ? `Offset ${off > 0 ? '+' : ''}${off}: signal 3714 → Cwallet ${+(3714 + off).toFixed(8)}` : 'No price offset';
+  renderPriceBasis();
+}
+
+function renderPriceBasis(error = '') {
+  if (!state?.settings?.autoPriceConversion) {
+    $('liveOffset').textContent = 'Manual';
+    $('livePriceDetails').textContent = '';
+    return;
+  }
+  if (!liveBasis) {
+    $('liveOffset').textContent = '—';
+    $('livePriceDetails').textContent = error || 'Reading live prices…';
+    return;
+  }
+  const dp = Number(state.settings.priceDecimals ?? 2);
+  const fmt = n => Number(n).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  $('liveOffset').textContent = `${liveBasis.offset >= 0 ? '+' : ''}${fmt(liveBasis.offset)}`;
+  $('livePriceDetails').textContent = `TaniaSmart ${fmt(liveBasis.source)} · Cwallet ${fmt(liveBasis.target)}${error ? ' · ' + error : ''}`;
+  $('livePriceDetails').title = `Updated ${new Date(liveBasis.at).toLocaleTimeString()}`;
+}
+
+async function refreshPriceBasis() {
+  if (priceReadBusy || !state?.settings?.autoPriceConversion) return;
+  priceReadBusy = true;
+  try {
+    const r = await send({ type: 'GET_PRICE_BASIS' });
+    if (r?.ok) { liveBasis = r; renderPriceBasis(); }
+    else if (!liveBasis || Date.now() - liveBasis.at > 10000) renderPriceBasis(r?.error || 'Live prices unavailable.');
+    else renderPriceBasis(r?.error || '');
+  } catch { renderPriceBasis('Live prices unavailable.'); }
+  finally { priceReadBusy = false; }
 }
 
 // ---------- history ----------
@@ -256,4 +294,5 @@ $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
 
 chrome.storage.onChanged.addListener(() => refresh());
 setInterval(() => { if (state) renderLists(); }, 30000); // keep "5m ago" fresh
+setInterval(refreshPriceBasis, 2000);
 refresh();

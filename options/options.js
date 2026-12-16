@@ -120,9 +120,12 @@ function renderDerived() {
   for (const id of ['zoneGapField', 'zoneWaitField']) $(id).classList.toggle('hidden', (s.entryMode || 'zone') !== 'zone');
   for (const b of $('modeSeg').children) b.classList.toggle('on', b.dataset.v === s.mode);
   $('liveBanner').classList.toggle('hidden', s.mode !== 'auto');
+  $('manualOffsetRow').classList.toggle('hidden', !!s.autoPriceConversion);
   const off = Number(s.priceOffset) || 0;
   const f = n => +(n + off).toFixed(8);
-  $('offsetExample').replaceChildren(off
+  $('offsetExample').replaceChildren(s.autoPriceConversion
+    ? h('span', { class: 'muted' }, 'At order time, Cwallet XAUUSDT − TaniaSmart XAUUSD is added to the signal entry, SL and TP.')
+    : off
     ? h('span', { class: 'muted' }, 'Signal ', h('b', {}, 'Sell 3714 – 3718 · SL 3725 · TP 3707'), ' → Cwallet ', h('b', {}, `${f(3714)} – ${f(3718)} · SL ${f(3725)} · TP ${f(3707)}`))
     : h('span', { class: 'muted' }, 'No offset: Cwallet gets the same prices as the signal.'));
 }
@@ -194,6 +197,11 @@ $('testAlert').addEventListener('click', async () => {
 });
 
 $('openCwallet').addEventListener('click', () => chrome.tabs.create({ url: settings.tradeUrl || 'https://cwallet.com/' }));
+$('pickTaniaPrice').addEventListener('click', async () => {
+  const r = await send({ type: 'START_TANIA_PRICE_PICKER' });
+  if (!r || !r.ok) toast((r && r.error) || 'Open TaniaSmart’s XAUUSD chart first.', true);
+  else toast('Click the live XAUUSD price on TaniaSmart.');
+});
 
 $('reset').addEventListener('click', async () => {
   if (!confirm('Reset all settings to defaults?\nYour Telegram login, signal sources and picked Cwallet elements are kept.')) return;
@@ -208,7 +216,12 @@ $('reset').addEventListener('click', async () => {
 // a picked element is saved by the background page: show it right away
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.settings && changes.settings.newValue) {
+    const pickedTania = changes.settings.newValue.taniaPriceSelector;
     settings = changes.settings.newValue;
+    if (pickedTania !== undefined) {
+      fillField($('taniaPriceSelector'), pickedTania);
+      if (pickedTania && pickedTania !== (changes.settings.oldValue || {}).taniaPriceSelector) toast('TaniaSmart price selector saved');
+    }
     renderSelectors(); renderDerived();
   }
 });
