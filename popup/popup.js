@@ -77,6 +77,7 @@ function renderSettings() {
     .flatMap(([c, t, cls], i) => [i ? ' · ' : '', h('span', { class: cls }, h('b', {}, c), ' ' + t)]));
   for (const b of $('mode').children) b.classList.toggle('on', b.dataset.v === s.mode);
   $('liveBanner').classList.toggle('hidden', s.mode !== 'auto');
+  $('awakeStatus').textContent = s.mode === 'auto' && s.enabled && s.keepAwake ? ' · Windows sleep prevention active' : '';
   const liveConversion = !!s.autoPriceConversion;
   $('manualOffsetControl').classList.toggle('hidden', liveConversion);
   $('autoOffsetControl').classList.toggle('hidden', !liveConversion);

@@ -5,7 +5,7 @@
   "version": "2.0.0",
   "minimum_chrome_version": "116",
   "description": "Receives trading signals from your Telegram channels and places the order with TP/SL, size and leverage on Cwallet.",
-  "permissions": ["storage", "tabs", "scripting", "notifications", "offscreen", "alarms", "sidePanel", "clipboardWrite", "clipboardRead"],
+  "permissions": ["storage", "tabs", "scripting", "notifications", "offscreen", "alarms", "sidePanel", "clipboardWrite", "clipboardRead", "power"],
   "host_permissions": [
     "https://api.telegram.org/*",
     "https://cwallet.com/*",

@@ -22,6 +22,19 @@ async function getSettings() {
   return { ...TS_DEFAULTS, ...settings, selectors: { ...(settings.selectors || {}) } };
 }
 
+async function syncKeepAwake(settings = null) {
+  const s = settings || await getSettings();
+  const shouldKeepAwake = !!(s.keepAwake && s.enabled && s.mode === 'auto');
+  try {
+    if (shouldKeepAwake) await chrome.power.requestKeepAwake('system');
+    else await chrome.power.releaseKeepAwake();
+  } catch (e) { console.warn('Could not update Windows keep-awake request:', e); }
+}
+
+chrome.runtime.onStartup.addListener(() => syncKeepAwake());
+chrome.runtime.onInstalled.addListener(() => syncKeepAwake());
+syncKeepAwake();
+
 async function saveSettings(patch) {
   return withLock(async () => {
     const s = await getSettings();
@@ -758,11 +771,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'GET_STATE': {
         await expirePending();
         const [settings, history, status, { price = null } = {}] = await Promise.all([getSettings(), getHistory(), getStatus(), chrome.storage.session.get('price')]);
+        await syncKeepAwake(settings);
         return { settings, history, status, price };
       }
 
       case 'SAVE_SETTINGS': {
         const { prev, next } = await saveSettings(msg.settings);
+        await syncKeepAwake(next);
         if (ORDER_KEYS.some(k => String(prev[k]) !== String(next[k]))) await rebuildPending(next);
         if (String(prev.zoneBetter) !== String(next.zoneBetter)) await syncWatches();
         if (TG_KEYS.some(k => String(prev[k]) !== String(next[k]))) {
