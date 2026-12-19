@@ -61,6 +61,22 @@ t('build orders: limit_best, tp1', () => {
   assert.deepStrictEqual(o, [{ symbol: 'XAUUSDT', side: 'sell', type: 'limit', price: '3718', sizeMode: 'amount', size: '10', tp: '3707', sl: '3725', leverage: 20, offset: 0 }]);
 });
 
+t('Gold Snipers signal uses the third listed TP in tp3 mode', () => {
+  const s = parseSignal('XAUUSD BUY\nENTRY 3703-01\nSL 3691\nTP 3708\nTP 3713\nTP 3718\nTP 3738', opts);
+  assert.ok(s.ok, s.error);
+  const settings = { size: '10', entryMode: 'limit_best', leverage: 20, priceDecimals: 2 };
+  assert.deepStrictEqual(buildOrders(s, { ...settings, tpMode: 'tp3' }).map(order => order.tp), ['3718']);
+  assert.deepStrictEqual(buildOrders(s, settings).map(order => order.tp), ['3708']);
+});
+
+t('XAUHQ signal with abbreviated entry and optional target uses TP3', () => {
+  const s = parseSignal('🏛️ XAUHQ | XAU SIGNAL 🟡\nDIRECTION: 📉 SELL NOW\nENTRY: 3787/95\nSTOP LOSS: 3805🛡️\nTAKE PROFIT:\nTP1 → 3774\nTP2 → 3760\nTP3 → 3745\nTP4 →3730/12 (Optional)\nRISK: 0.50% - 1% Max', opts);
+  assert.ok(s.ok, s.error);
+  assert.deepStrictEqual([s.entryLow, s.entryHigh], [3787, 3795]);
+  const orders = buildOrders(s, { size: '10', entryMode: 'limit_best', tpMode: 'tp3', priceDecimals: 2 });
+  assert.deepStrictEqual(orders.map(order => order.tp), ['3745']);
+});
+
 t('size "none": orders carry no size (Cwallet keeps its own)', () => {
   const s = parseSignal('Sell: 3714 - 3718\nSL: 3725\nTP1: 3707\nTP2: 3690', opts);
   const o = buildOrders(s, { sizeMode: 'none', size: '', leverage: 20, entryMode: 'limit_best', tpMode: 'split', priceDecimals: 2 });
@@ -142,7 +158,12 @@ t('close messages: one rule per message type', () => {
   assert.strictEqual(rule('XAUUSD CLOSE PARTIAL 106+ PIPS PROFIT', { pctPartial: 30 }), 'Partial:30');
   assert.strictEqual(rule('XAUUSD RUNNING WITH 161+ PIPS PROFIT ✅  \nSMALL LOT HOLDERS CAN CLOSE FULLY FOR PROFITS 🔥💯'), 'SmallLot:100');
   assert.strictEqual(rule('close 30% now'), 'Partial:30');
+  const combined = 'XAUUSD CLOSE HALF FOR 56+ PIPS PROFIT ✅✅ MOVE STOP LOSS TO ENTRY';
+  assert.strictEqual(rule(combined), 'Half:50 SlEntry:sl');
+  assert.strictEqual(rule(combined, { pctHalf: 35 }), 'Half:35 SlEntry:sl');
   assert.strictEqual(rule('CLOSE ALL'), 'CloseAll:100');
+  assert.strictEqual(rule('CLOSE TOTAL AMOUNT'), 'CloseAll:100');
+  assert.strictEqual(rule('CLOSE 100%'), 'CloseAll:100');
   assert.strictEqual(rule("Let's fully close Gold for a 45+ pips profit"), 'CloseAll:100');
   assert.strictEqual(rule('XAUUSD RUNNING WITH 156+ PIPS PROFIT ✅\nSMALL LOT HOLDERS CAN FULLY CLOSE FOR PROFIT'), 'SmallLot:100');
   assert.strictEqual(rule('📈 Gold – 33+ pips profit running\n💰 Book some profits', { pctBook: 30 }), 'Book:30');

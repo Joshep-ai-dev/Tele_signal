@@ -304,6 +304,15 @@ const shim = `window.chrome = { runtime: { id: 'test', __l: null, onMessage: { a
   await open('mock-cwallet-positions.html');
   await evaluate(shim + cw);
   const runA = action => evaluate(`new Promise(r => chrome.runtime.__l(${JSON.stringify({ type: 'EXECUTE_ACTION', action, cfg: { selectors: {}, stepDelay: 100, symbol: 'XAUUSDT', priceDecimals: 2 } })}, {}, r))`);
+  const replace = { kind: 'closeBeforeEntry', percent: 100, owned: true, side: 'buy' };
+  const shared = await runA({ ...replace, owned: false });
+  check('shared or unknown position blocks replacement without a close', !shared.ok && await evaluate('window.__closes.length === 0'), shared);
+  const replaced = await runA(replace);
+  check('replacement waits for a full close', replaced.ok && replaced.flat && await evaluate('window.__closes.length === 1 && !document.getElementById("posRow")'), replaced);
+  const flat = await runA({ ...replace, owned: false });
+  check('empty positions allow entry without another close', flat.ok && flat.flat && await evaluate('window.__closes.length === 1'), flat);
+  await open('mock-cwallet-positions.html');
+  await evaluate(shim + cw);
   const r1 = await runA({ kind: 'close', percent: 50, side: 'buy' });
   const r2 = await runA({ kind: 'sl_to_entry', side: 'buy' });
   const pAfter = await evaluate('window.__pos');

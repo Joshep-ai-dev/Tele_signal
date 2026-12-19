@@ -70,7 +70,10 @@ $('closeOk').addEventListener('click', () => {
   window.__closes.push({ qty: q, market: true });
   pos.size = +(pos.size - q).toFixed(4);
   $('closeModal').classList.add('hide');
-  if (pos.size <= 0) $('posRow').remove();
+  if (pos.size <= 0) {
+    $('posRow').remove();
+    $('tabPos').textContent = 'Positions (0)';
+  }
 });
 $('pencil').addEventListener('click', () => $('tpslList').classList.remove('hide'));
 $('modify').addEventListener('click', () => { $('tpslList').classList.add('hide'); setV($('mTp'), pos.tp); setV($('mSl'), pos.sl); setV($('mAmt'), '0.003'); $('amtMax').textContent = String(pos.size); $('tpslModal').classList.remove('hide'); });

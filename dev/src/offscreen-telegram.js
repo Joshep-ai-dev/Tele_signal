@@ -18,6 +18,7 @@ const S = {
   bot: null,
   waiters: {},
   titles: new Map(),
+  usernames: new Map(),
   watching: 0,
   lastError: ''
 };
@@ -35,9 +36,9 @@ function connectedDetail() {
   return S.watching ? `Watching ${S.watching} chat${S.watching > 1 ? 's' : ''}` : 'Connected. Now choose the channels to watch.';
 }
 
-function emit(chatId, chat, msgId, text, edited, date) {
+function emit(chatId, chat, msgId, text, edited, date, username) {
   if (!text || !text.trim()) return;
-  send({ type: 'TG_SIGNAL_MESSAGE', chatId: String(chatId), chat, msgId, text, edited, date });
+  send({ type: 'TG_SIGNAL_MESSAGE', chatId: String(chatId), chat, msgId, text, edited, date, username });
 }
 
 // ---------- login questions (answered from the settings page) ----------
@@ -133,6 +134,7 @@ async function applyWatch(ids) {
       entities.push(d.entity);
       found.add(id);
       S.titles.set(id, d.title || d.name || id);
+      S.usernames.set(id, d.entity.username || '');
     }
   }
   // chats added by ID before logging in only know their ID: send the real names
@@ -149,6 +151,7 @@ async function applyWatch(ids) {
       const e = await client.getEntity(c.username);
       entities.push(e);
       S.titles.set(String(c.id), c.title);
+      S.usernames.set(String(c.id), e.username || '');
     } catch { /* not reachable now */ }
   }
   S.watching = entities.length;
@@ -171,7 +174,7 @@ function onUpdate(update) {
   if (m.out && m.peerId.className === 'PeerUser') return;
   const chatId = utils.getPeerId(m.peerId);
   const edited = /edit/i.test(update.className || '');
-  emit(chatId, S.titles.get(chatId) || chatId, m.id, m.message, edited, edited ? (m.editDate || m.date) : m.date);
+  emit(chatId, S.titles.get(chatId) || chatId, m.id, m.message, edited, edited ? (m.editDate || m.date) : m.date, S.usernames.get(String(chatId)));
 }
 
 async function listChats() {
@@ -182,6 +185,7 @@ async function listChats() {
     .map(d => ({
       id: String(d.id),
       title: d.title || d.name || String(d.id),
+      username: d.entity.username || '',
       type: d.isChannel && !d.isGroup ? 'channel' : d.isGroup ? 'group' : d.entity.bot ? 'bot' : 'user'
     }));
 }
@@ -267,7 +271,7 @@ async function startBot(cfg, gen) {
         send({ type: 'TG_CHAT_SEEN', chat: { id, title, type: m.chat.type } });
         if (!(S.cfg.watchIds || []).map(String).includes(id)) continue;
         const edited = !!(u.edited_message || u.edited_channel_post);
-        emit(id, title, m.message_id, m.text || m.caption || '', edited, edited ? (m.edit_date || m.date) : m.date);
+        emit(id, title, m.message_id, m.text || m.caption || '', edited, edited ? (m.edit_date || m.date) : m.date, m.chat.username || '');
       }
     } catch (e) {
       if (ctl.signal.aborted) return;

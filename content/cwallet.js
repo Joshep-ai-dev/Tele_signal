@@ -964,6 +964,12 @@
     return out;
   }
 
+  function positionCount(sel) {
+    const tab = sel.positionsTab ? resolve('positionsTab', sel) : findByText(/^(open\s+)?positions?\s*\(\s*\d+\s*\)$/i, {});
+    const count = tab && norm(tab.innerText).match(/\(\s*(\d+)\s*\)$/);
+    return count ? Number(count[1]) : null;
+  }
+
   async function executeAction(action, cfg) {
     const log = [], L = m => log.push(m);
     if (busy) return { ok: false, error: 'Cwallet is busy with another order', log };
@@ -973,19 +979,43 @@
     try {
       L((action.kind === 'sl_to_entry' ? 'Move SL to entry' : action.percent >= 100 ? 'Close all' : `Close ${action.percent}%`) + ` · ${cfg.symbol}`);
       tab = await openPositionsTab(sel, d, L);
+      const replacing = action.kind === 'closeBeforeEntry';
+      if (replacing) {
+        if (cfg.symbol !== 'XAUUSDT' || !tab || !formAnchor(sel)) {
+          throw new Error('Cannot verify the XAUUSDT trading form and Positions tab. Entry stopped.');
+        }
+        await sleep(400);
+        if (positionCount(sel) === 0 && !findPosition(cfg.symbol, sel)) {
+          L('Positions (0): ready for entry');
+          return { ok: true, flat: true, log };
+        }
+      }
       pos = await waitFor(() => findPosition(cfg.symbol, sel), 4000);
       if (!pos) throw new Error(`No open ${cfg.symbol} position found on the Cwallet page.`);
+      const before = replacing ? positionCount(sel) : null;
+      if (replacing && (!before || !action.side || !action.owned)) {
+        throw new Error('Cannot verify an exclusive Gold Snipers position. Entry stopped.');
+      }
       // the channel's trade must match the position's direction
       if (action.side) {
         const t = ' ' + norm(pos.row.innerText).toLowerCase() + ' ';
         const badge = (norm(pos.row.innerText).match(/^([bs])\b/i) || [])[1];
         const isLong = /\b(long|buy)\b/.test(t) || /^b$/i.test(badge || ''), isShort = /\b(short|sell)\b/.test(t) || /^s$/i.test(badge || '');
         const side = isLong && !isShort ? 'buy' : isShort && !isLong ? 'sell' : null;
+        if (replacing && !side) throw new Error('Cannot verify the current position direction. Entry stopped.');
         if (side && side !== action.side) throw new Error(`The open ${cfg.symbol} position is ${side === 'buy' ? 'LONG' : 'SHORT'}, but this channel's trade was ${action.side === 'buy' ? 'BUY' : 'SELL'}. Not touched.`);
         L(side ? `Position is ${side === 'buy' ? 'LONG' : 'SHORT'}, same as the channel's trade` : 'Position direction not shown; continuing');
       }
       if (action.kind === 'sl_to_entry') await moveSlToEntry(pos, cfg, sel, d, L);
       else await closePosition(pos, Math.min(100, Number(action.percent) || 50), sel, d, L);
+      if (replacing) {
+        const closed = () => positionCount(sel) === before - 1 && !findPosition(cfg.symbol, sel);
+        if (!(await waitFor(closed, 10000))) throw new Error('Cwallet did not confirm the close. Entry stopped.');
+        await sleep(400);
+        if (!closed()) throw new Error('Position changed during close. Entry stopped.');
+        L('Cwallet confirmed the position closed');
+        return { ok: true, flat: true, log };
+      }
       const msgs = pageMessages();
       if (msgs.length) L('Cwallet says: ' + msgs.join(' | '));
       L('Done');

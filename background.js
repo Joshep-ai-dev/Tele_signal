@@ -104,7 +104,7 @@ async function rebuildPending(s) {
     for (const e of history) {
       if (e.status !== 'pending' || e.type === 'action' || !e.signal) continue;
       try {
-        const settings = orderSettings(s, e.text);
+        const settings = orderSettings(s, e.text, e);
         if (s.autoPriceConversion && e.priceBasis && !isCopiedOrder(e.text)) settings.priceOffset = e.priceBasis.offset;
         const orders = TSParser.buildOrders(e.signal, settings);
         e.orders = orders;
@@ -161,7 +161,17 @@ function isCopiedOrder(text) {
   return /^(BUY|SELL) \S+ (LIMIT [\d.]+|MARKET)\s*$/m.test(String(text || '')) && /^SL: [\d.]+\s*$/m.test(String(text || ''));
 }
 // a pasted "Copy order" is placed exactly as written: no offset, LIMIT stays a limit order, MARKET is placed now
-const orderSettings = (s, text) => isCopiedOrder(text) ? { ...s, priceOffset: 0, entryMode: /^(BUY|SELL) \S+ LIMIT /m.test(text) ? 'limit_best' : 'market' } : s;
+function orderSettings(s, text, origin) {
+  if (isCopiedOrder(text)) return { ...s, priceOffset: 0, entryMode: /^(BUY|SELL) \S+ LIMIT /m.test(text) ? 'limit_best' : 'market' };
+  if (origin?.source !== 'telegram') return s;
+  const channel = (s.watchChats || []).find(c => String(c.id) === String(origin.chatId));
+  const username = String(origin.username ?? channel?.username ?? '').replace(/^@/, '').toLowerCase();
+  const title = String(channel?.title || origin.chat || '').trim().toLowerCase();
+  if (username === 'forexsignals' || username === 'goldsnipers11' || username === 'goldmepips' || (!username && title === 'gold snipers')) {
+    return { ...s, tpMode: 'tp3' };
+  }
+  return s;
+}
 
 function hasExplicitXauSymbol(text) {
   // Do not let defaultSymbol turn a signal for another instrument into gold.
@@ -222,10 +232,12 @@ async function setTgStatus(st) {
 async function handleTelegram(msg) {
   const s = await getSettings();
   if (!s.enabled) return { ok: false, error: 'disabled' };
-  if (!(s.watchChats || []).some(c => String(c.id) === String(msg.chatId))) return { ok: false, error: 'chat not watched' };
+  const channel = (s.watchChats || []).find(c => String(c.id) === String(msg.chatId));
+  if (!channel) return { ok: false, error: 'chat not watched' };
   if (!hasExplicitXauSymbol(msg.text)) return { ok: false, error: 'not an explicit XAUUSD signal' };
   const ageSec = msg.date ? Date.now() / 1000 - msg.date : 0;
-  return handleIncoming(msg.text, { source: 'telegram', chat: msg.chat, chatId: String(msg.chatId), msgKey: `${msg.chatId}:${msg.msgId}`, ageSec });
+  const username = String(msg.username ?? channel.username ?? '').replace(/^@/, '').toLowerCase();
+  return handleIncoming(msg.text, { source: 'telegram', chat: msg.chat, username, chatId: String(msg.chatId), msgKey: `${msg.chatId}:${msg.msgId}`, ageSec });
 }
 
 // ---------- incoming signals ----------
@@ -269,7 +281,7 @@ async function handleIncoming(text, meta) {
   }
 
   let orders, priceBasis = null;
-  const buildSettings = orderSettings(s, text);
+  const buildSettings = orderSettings(s, text, meta);
   try {
     if (s.autoPriceConversion && !isCopiedOrder(text)) {
       priceBasis = await readPriceBasis(s, sig.symbol);
@@ -285,6 +297,7 @@ async function handleIncoming(text, meta) {
   const autoRun = !!(meta.execute || s.mode === 'auto');
   const zone = orders[0] && orders[0].zone ? orders[0].zone : null;
   const entry = { id: newId(), time: Date.now(), source: meta.source, chat: meta.chat || '', chatId: meta.chatId || 'manual', text, signal: sig, summary: describe(sig), orders, zone, priceBasis, status: autoRun ? 'queued' : 'pending', log: [] };
+  if (meta.source === 'telegram') entry.username = meta.username;
   await addHistory(entry);
 
   if (autoRun) {
@@ -450,6 +463,31 @@ async function startEntry(id) {
   ensureCwalletTab(s, e.signal.symbol).then(syncWatches).catch(err => console.warn('Cwallet tab:', err));
 }
 
+async function prepareGoldEntry(tabId, entry, settings, log) {
+  const symbol = entry.signal.symbol;
+  const open = (await getTrades()).filter(t => t.open && t.symbol === symbol);
+  const side = open[0]?.side;
+  const owned = open.length > 0 && open.every(t => String(t.chatId) === entry.chatId && t.side === side);
+  const tab = await chrome.tabs.get(tabId);
+  const [back] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+  if (!tab.active) {
+    await chrome.tabs.update(tabId, { active: true });
+    await sleep(400);
+  }
+  try {
+    const result = await sendToTab(tabId, {
+      type: 'EXECUTE_ACTION',
+      action: { kind: 'closeBeforeEntry', percent: 100, owned, side },
+      cfg: { symbol, selectors: settings.selectors, stepDelay: settings.stepDelay }
+    }, 60000);
+    log.push(...(result.log || []));
+    if (!result.ok || !result.flat) throw new Error(result.error || 'Could not verify the previous position closed.');
+    if (open.length) await closeTrades(open.map(t => t.id));
+  } finally {
+    if (back && back.id !== tabId) await chrome.tabs.update(back.id, { active: true }).catch(() => {});
+  }
+}
+
 async function executeEntry(id) {
   const s = await getSettings();
   const entry = (await getHistory()).find(e => e.id === id);
@@ -488,10 +526,15 @@ async function executeEntry(id) {
     let ordersToExecute = entry.orders || [];
     if (!isAction && s.autoPriceConversion && !isCopiedOrder(entry.text)) {
       const basis = await readPriceBasis(s, entry.signal.symbol, tabId);
-      const buildSettings = { ...orderSettings(s, entry.text), priceOffset: basis.offset };
+      const buildSettings = { ...orderSettings(s, entry.text, entry), priceOffset: basis.offset };
       ordersToExecute = TSParser.buildOrders(entry.signal, buildSettings);
       await updateHistory(id, { orders: ordersToExecute, zone: ordersToExecute[0]?.zone || null, priceBasis: basis });
       log.push(`Live price conversion: TaniaSmart XAUUSD ${basis.source} → Cwallet XAUUSDT ${basis.target}; applied ${basis.offset >= 0 ? '+' : ''}${basis.offset} to entry, SL and TP`);
+    }
+    if (!isAction && entry.source === 'telegram' && entry.username === 'goldsnipers11') {
+      if (!s.enabled || !s.watchChats.some(c => String(c.id) === entry.chatId)) throw new Error('Gold Snipers is no longer watched.');
+      if (entry.signal.symbol !== 'XAUUSDT' || !ordersToExecute.length) throw new Error('No valid XAUUSDT order to enter.');
+      await prepareGoldEntry(tabId, entry, s, log);
     }
     for (let i = 0; !isAction && i < ordersToExecute.length; i++) {
       if (ordersToExecute.length > 1) log.push(`--- Order ${i + 1} of ${ordersToExecute.length} ---`);
